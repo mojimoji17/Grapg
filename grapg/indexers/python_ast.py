@@ -121,6 +121,7 @@ class _BoundNames(ast.NodeVisitor):
 
     def __init__(self) -> None:
         self.names: set[str] = set()
+        self.function_defs: set[str] = set()
 
     def visit_Name(self, node: ast.Name) -> None:
         if isinstance(node.ctx, (ast.Store, ast.Del)):
@@ -140,6 +141,7 @@ class _BoundNames(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.names.add(node.name)
+        self.function_defs.add(node.name)
 
     visit_AsyncFunctionDef = visit_FunctionDef
 
@@ -150,7 +152,7 @@ class _BoundNames(ast.NodeVisitor):
         return
 
 
-def _function_bound_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+def _function_bound_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> tuple[set[str], set[str]]:
     collector = _BoundNames()
     for argument in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
         collector.visit_arg(argument)
@@ -160,7 +162,7 @@ def _function_bound_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[s
         collector.visit_arg(node.args.kwarg)
     for statement in node.body:
         collector.visit(statement)
-    return collector.names
+    return collector.names, collector.function_defs
 
 
 class _Calls(ast.NodeVisitor):
@@ -174,15 +176,19 @@ class _Calls(ast.NodeVisitor):
         self.imported_modules = imported_modules or {}
         self.scope: list[str] = []
         self.scope_bindings: list[set[str]] = []
+        self.scope_function_defs: list[set[str]] = []
         self.class_scope: list[str] = []
         self.edges: list[dict[str, Any]] = []
         self.diagnostics: list[dict[str, Any]] = []
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.scope.append(node.name)
-        self.scope_bindings.append(_function_bound_names(node))
+        bound_names, function_defs = _function_bound_names(node)
+        self.scope_bindings.append(bound_names)
+        self.scope_function_defs.append(function_defs)
         for child in node.body:
             self.visit(child)
+        self.scope_function_defs.pop()
         self.scope_bindings.pop()
         self.scope.pop()
 
@@ -205,7 +211,10 @@ class _Calls(ast.NodeVisitor):
         target: str | None = None
         if isinstance(node.func, ast.Name):
             target_name = node.func.id
-            if not self._is_shadowed(target_name):
+            if self._is_shadowed(target_name):
+                if any(target_name in definitions for definitions in reversed(self.scope_function_defs)):
+                    target = self.local_functions.get(target_name)
+            else:
                 target = self.local_functions.get(target_name) or self.imported_symbols.get(target_name)
         elif isinstance(node.func, ast.Attribute):
             target_name = node.func.attr
