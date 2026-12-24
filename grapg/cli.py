@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .impact import calculate_impact
+from .impact import calculate_impact\nfrom .indexer import build_snapshot, write_json
 from .io import load_graph
 from .model import Graph
 from .validation import validate
@@ -22,9 +22,29 @@ def main(argv: list[str] | None = None) -> int:
     impact_cmd.add_argument("--changed", action="append", required=True)
     impact_cmd.add_argument("--direction", choices=["upstream", "downstream", "both"], default="both")
     impact_cmd.add_argument("--max-depth", type=int)
+    index_cmd = sub.add_parser("index", help="index Python source files under a repository root")
+    index_cmd.add_argument("root")
+    index_cmd.add_argument("--output", default="graph/graph.json")
+    index_cmd.add_argument("--diagnostics", default="graph/diagnostics.json")
 
     args = parser.parse_args(argv)
     try:
+        if args.command == "index":
+            snapshot, diagnostics = build_snapshot(args.root)
+            write_json(args.output, snapshot)
+            write_json(args.diagnostics, diagnostics)
+            errors = validate(snapshot)
+            if errors:
+                print(json.dumps({"indexed": False, "errors": errors}, indent=2))
+                return 1
+            print(json.dumps({
+                "indexed": True, "source_commit": snapshot["source_commit"],
+                "files": diagnostics["summary"]["files_indexed"],
+                "nodes": len(snapshot["nodes"]), "edges": len(snapshot["edges"]),
+                "diagnostics": len(diagnostics["diagnostics"]),
+                "graph": args.output, "diagnostics_file": args.diagnostics,
+            }, indent=2))
+            return 0
         raw = load_graph(args.graph)
         errors = validate(raw)
         if errors:
