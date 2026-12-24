@@ -247,7 +247,15 @@ def index_python(root: str | Path) -> IndexResult:
             else:
                 continue
             for module in imported:
-                target_id = module_to_file.get(module)
+                resolved_module = module
+                if isinstance(node, ast.ImportFrom) and node.level:
+                    current_module = _module_name(Path(relative))
+                    package = current_module if Path(relative).name == "__init__.py" else current_module.rpartition(".")[0]
+                    package_parts = package.split(".") if package else []
+                    keep = max(0, len(package_parts) - node.level + 1)
+                    base = package_parts[:keep]
+                    resolved_module = ".".join([*base, module] if module else base)
+                target_id = module_to_file.get(resolved_module)
                 if target_id:
                     result.edges.append({
                         "id": _id("imports", f"{file_id}->{target_id}:{getattr(node, 'lineno', 0)}"),
