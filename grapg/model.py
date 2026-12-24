@@ -59,14 +59,15 @@ class Verification:
         if not source_commit:
             return VerificationStatus.UNKNOWN
         relevant = [item for item in self.evidence if item.kind in self.required]
-        if any(item.result == "failed" and item.commit == source_commit for item in relevant):
+        current = [item for item in relevant if item.commit == source_commit]
+        if any(item.result == "failed" for item in current):
             return VerificationStatus.BROKEN
-        if any(item.commit != source_commit for item in relevant):
-            return VerificationStatus.STALE
-        passed = {item.kind for item in relevant if item.result == "passed" and item.commit == source_commit}
+        passed = {item.kind for item in current if item.result == "passed"}
         if all(kind in passed for kind in self.required):
             return VerificationStatus.VERIFIED
-        if passed or relevant:
+        if any(item.commit != source_commit for item in relevant):
+            return VerificationStatus.STALE
+        if current:
             return VerificationStatus.PARTIAL
         return VerificationStatus.UNKNOWN
 
@@ -102,7 +103,11 @@ class Graph:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "Graph":
-        nodes = {item["id"]: Node(**item) for item in raw.get("nodes", [])}
+        node_fields = {"id", "kind", "name", "path", "symbol", "owner", "feature_id"}
+        nodes = {
+            item["id"]: Node(**{key: value for key, value in item.items() if key in node_fields})
+            for item in raw.get("nodes", [])
+        }
         edges = {
             item["id"]: Edge(
                 id=item["id"], type=item["type"], source=item["from"],
