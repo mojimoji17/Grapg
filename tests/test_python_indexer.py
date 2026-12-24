@@ -90,5 +90,29 @@ class PythonIndexerTests(unittest.TestCase):
             self.assertEqual([n["path"] for n in snapshot["nodes"] if n["kind"] == "file"], ["visible.py"])
 
 
+    def test_resolves_imported_function_aliases_and_module_alias_calls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "pkg" / "service.py").write_text(
+                "def run():\\n    return 1\\n", encoding="utf-8"
+            )
+            (root / "app.py").write_text(
+                "from pkg.service import run as execute\\n"
+                "import pkg.service as service\\n"
+                "def main():\\n"
+                "    execute()\\n"
+                "    service.run()\\n",
+                encoding="utf-8",
+            )
+            snapshot, _ = build_snapshot(root)
+            nodes = {node["id"]: node for node in snapshot["nodes"]}
+            calls = [edge for edge in snapshot["edges"] if edge["type"] == "calls"]
+            self.assertEqual(len(calls), 2)
+            self.assertTrue(all(nodes[edge["to"]]["path"] == "pkg/service.py" for edge in calls))
+            self.assertTrue(all(nodes[edge["to"]]["symbol"] == "run" for edge in calls))
+
+
 if __name__ == "__main__":
     unittest.main()
