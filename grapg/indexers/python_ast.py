@@ -206,37 +206,41 @@ def index_python(root: str | Path) -> IndexResult:
         result.nodes.extend(definitions.nodes)
         result.edges.extend(definitions.edges)
 
-        # Associate each call with the nearest enclosing function/method.
+        # Associate calls with the exact enclosing symbol. Nested functions are
+        # functions, not methods merely because they are declared inside a method.
         caller_map: dict[int, str] = {}
-        symbol_stack: list[str] = []
+        scope_names: list[str] = []
+        function_ids: list[str] = []
+        class_function_depths: list[int] = []
 
         class CallerMap(ast.NodeVisitor):
             def visit_ClassDef(self, node: ast.ClassDef) -> None:
-                symbol_stack.append(node.name)
+                scope_names.append(node.name)
+                class_function_depths.append(len(function_ids))
                 for child in node.body:
                     self.visit(child)
-                symbol_stack.pop()
+                class_function_depths.pop()
+                scope_names.pop()
 
             def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-                qualified = ".".join([*symbol_stack, node.name])
-                kind = "method" if len(symbol_stack) else "function"
-                caller_id = _id(kind, f"{relative}::{qualified}")
-                symbol_stack.append(node.name)
+                is_direct_method = bool(class_function_depths) and (
+                    len(function_ids) == class_function_depths[-1]
+                )
+                kind = "method" if is_direct_method else "function"
+                qualified = ".".join([*scope_names, node.name])
+                symbol_id = _id(kind, f"{relative}::{qualified}")
+                function_ids.append(symbol_id)
+                scope_names.append(node.name)
                 for child in node.body:
                     self.visit(child)
-                symbol_stack.pop()
+                scope_names.pop()
+                function_ids.pop()
 
             visit_AsyncFunctionDef = visit_FunctionDef
 
             def visit_Call(self, node: ast.Call) -> None:
-                if symbol_stack:
-                    qualified = ".".join(symbol_stack)
-                    if len(symbol_stack) > 1:
-                        class_name, method_name = symbol_stack[-2], symbol_stack[-1]
-                        caller = _id("method", f"{relative}::{class_name}.{method_name}")
-                    else:
-                        caller = _id("function", f"{relative}::{qualified}")
-                    caller_map[id(node)] = caller
+                if function_ids:
+                    caller_map[id(node)] = function_ids[-1]
                 self.generic_visit(node)
 
         CallerMap().visit(tree)
