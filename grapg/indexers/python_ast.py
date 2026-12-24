@@ -53,10 +53,16 @@ def _module_name(relative: Path) -> str:
 
 def _iter_python_files(root: Path) -> Iterable[Path]:
     for current, dirs, names in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        current_path = Path(current)
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in SKIP_DIRS and not d.startswith(".")
+            and not (current_path / d).is_symlink()
+        )
         for name in sorted(names):
-            if name.endswith(".py"):
-                yield Path(current) / name
+            candidate = current_path / name
+            if name.endswith(".py") and not candidate.is_symlink():
+                yield candidate
 
 
 class _Definitions(ast.NodeVisitor):
