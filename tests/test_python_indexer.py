@@ -96,14 +96,14 @@ class PythonIndexerTests(unittest.TestCase):
             (root / "pkg").mkdir()
             (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
             (root / "pkg" / "service.py").write_text(
-                "def run():\\n    return 1\\n", encoding="utf-8"
+                "def run():\n    return 1\n", encoding="utf-8"
             )
             (root / "app.py").write_text(
-                "from pkg.service import run as execute\\n"
-                "import pkg.service as service\\n"
-                "def main():\\n"
-                "    execute()\\n"
-                "    service.run()\\n",
+                "from pkg.service import run as execute\n"
+                "import pkg.service as service\n"
+                "def main():\n"
+                "    execute()\n"
+                "    service.run()\n",
                 encoding="utf-8",
             )
             snapshot, _ = build_snapshot(root)
