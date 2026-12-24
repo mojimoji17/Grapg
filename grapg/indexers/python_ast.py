@@ -116,6 +116,53 @@ class _Definitions(ast.NodeVisitor):
     visit_AsyncFunctionDef = visit_FunctionDef
 
 
+class _BoundNames(ast.NodeVisitor):
+    """Collect names bound in one function scope without descending into child scopes."""
+
+    def __init__(self) -> None:
+        self.names: set[str] = set()
+
+    def visit_Name(self, node: ast.Name) -> None:
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            self.names.add(node.id)
+
+    def visit_arg(self, node: ast.arg) -> None:
+        self.names.add(node.arg)
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self.names.add(alias.asname or alias.name.split(".")[0])
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        for alias in node.names:
+            if alias.name != "*":
+                self.names.add(alias.asname or alias.name)
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self.names.add(node.name)
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_ClassDef(self, node: ast.ClassDef) -> None:
+        self.names.add(node.name)
+
+    def visit_Lambda(self, node: ast.Lambda) -> None:
+        return
+
+
+def _function_bound_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    collector = _BoundNames()
+    for argument in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
+        collector.visit_arg(argument)
+    if node.args.vararg:
+        collector.visit_arg(node.args.vararg)
+    if node.args.kwarg:
+        collector.visit_arg(node.args.kwarg)
+    for statement in node.body:
+        collector.visit(statement)
+    return collector.names
+
+
 class _Calls(ast.NodeVisitor):
     def __init__(self, relative: str, caller_map: dict[int, str],
                  local_functions: dict[str, str], class_methods: dict[tuple[str, str], str], imported_symbols: dict[str, str] | None = None, imported_modules: dict[str, dict[str, str]] | None = None):
@@ -126,22 +173,31 @@ class _Calls(ast.NodeVisitor):
         self.imported_symbols = imported_symbols or {}
         self.imported_modules = imported_modules or {}
         self.scope: list[str] = []
+        self.scope_bindings: list[set[str]] = []
+        self.class_scope: list[str] = []
         self.edges: list[dict[str, Any]] = []
         self.diagnostics: list[dict[str, Any]] = []
 
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
         self.scope.append(node.name)
+        self.scope_bindings.append(_function_bound_names(node))
         for child in node.body:
             self.visit(child)
+        self.scope_bindings.pop()
         self.scope.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self.scope.append(node.name)
+        self.class_scope.append(node.name)
         for child in node.body:
             self.visit(child)
+        self.class_scope.pop()
         self.scope.pop()
+
+    def _is_shadowed(self, name: str) -> bool:
+        return any(name in bindings for bindings in reversed(self.scope_bindings))
 
     def visit_Call(self, node: ast.Call) -> None:
         caller = self.caller_map.get(id(node))
@@ -149,13 +205,14 @@ class _Calls(ast.NodeVisitor):
         target: str | None = None
         if isinstance(node.func, ast.Name):
             target_name = node.func.id
-            target = self.local_functions.get(target_name) or self.imported_symbols.get(target_name)
+            if not self._is_shadowed(target_name):
+                target = self.local_functions.get(target_name) or self.imported_symbols.get(target_name)
         elif isinstance(node.func, ast.Attribute):
             target_name = node.func.attr
             if isinstance(node.func.value, ast.Name):
                 receiver = node.func.value.id
-                if receiver == "self" and self.scope:
-                    target = self.class_methods.get((self.scope[-1], target_name))
+                if receiver == "self" and self.class_scope:
+                    target = self.class_methods.get((self.class_scope[-1], target_name))
                 elif receiver in self.imported_modules:
                     target = self.imported_modules[receiver].get(target_name)
         if caller and target and caller != target:
