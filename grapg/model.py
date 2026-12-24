@@ -115,7 +115,8 @@ class Graph:
         edges = {
             item["id"]: Edge(
                 id=item["id"], type=item["type"], source=item["from"],
-                target=item["to"], criticality=item.get("criticality", "unknown"),\n                locator=item.get("locator"), confidence=item.get("confidence"),
+                target=item["to"], criticality=item.get("criticality", "unknown"),
+                locator=item.get("locator"), confidence=item.get("confidence"),
             )
             for item in raw.get("edges", [])
         }
