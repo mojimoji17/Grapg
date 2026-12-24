@@ -27,6 +27,20 @@ class PythonIndexerTests(unittest.TestCase):
             self.assertEqual(validate(snapshot), [])
             self.assertEqual(diagnostics["summary"]["files_indexed"], 2)
 
+    def test_nested_function_and_class_method_calls_have_existing_endpoints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "service.py").write_text(
+                "class Service:\\n    def run(self):\\n        def inner():\\n            return 1\\n        return inner()\\n",
+                encoding="utf-8",
+            )
+            snapshot, _ = build_snapshot(root)
+            node_ids = {node["id"] for node in snapshot["nodes"]}
+            for edge in snapshot["edges"]:
+                self.assertIn(edge["from"], node_ids)
+                self.assertIn(edge["to"], node_ids)
+            self.assertIn("calls", {edge["type"] for edge in snapshot["edges"]})
+
     def test_ids_and_output_are_deterministic(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
