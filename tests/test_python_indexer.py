@@ -94,11 +94,11 @@ class PythonIndexerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "service.py").write_text(
-                "class Service:\\n"
-                "    def run(self):\\n"
-                "        return self.helper()\\n"
-                "    def helper(self):\\n"
-                "        return 1\\n",
+                "class Service:\n"
+                "    def run(self):\n"
+                "        return self.helper()\n"
+                "    def helper(self):\n"
+                "        return 1\n",
                 encoding="utf-8",
             )
             snapshot, _ = build_snapshot(root)
