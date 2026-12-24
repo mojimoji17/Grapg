@@ -23,7 +23,7 @@ The first executable slice provides:
 - a CLI for indexing, validation, bounded agent-context retrieval, and impact analysis;\n- deterministic unit and fixture tests;
 - CI that validates the graph and runs the tests.
 
-Language/framework extractors, database lineage, API/event contract parsers, runtime trace ingestion, and agent-facing query APIs are subsequent implementation stages. They will be added against detected real stacks, not guessed.
+Additional language/framework extractors, cross-module semantic resolution, database lineage, API/event contract parsers, runtime trace ingestion, and richer agent query APIs are subsequent implementation stages. They will be added against detected real stacks, not guessed.
 
 ## Requirements
 
