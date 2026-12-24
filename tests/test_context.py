@@ -26,7 +26,8 @@ class ContextTests(unittest.TestCase):
         result = build_context(graph_fixture(), symbol="run", hops=1)
         self.assertEqual(result["matched_node_ids"], ["fn.a"])
         self.assertEqual({node["id"] for node in result["nodes"]}, {"file.a", "fn.a"})
-        self.assertEqual(result["nodes"][0]["locator"], {"start_line": 3})
+        function_node = next(node for node in result["nodes"] if node["id"] == "fn.a")
+        self.assertEqual(function_node["locator"], {"start_line": 3})
 
     def test_path_query_with_zero_hops_returns_only_match(self):
         result = build_context(graph_fixture(), path="b.py", hops=0)
