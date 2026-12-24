@@ -90,6 +90,23 @@ class PythonIndexerTests(unittest.TestCase):
             self.assertEqual([n["path"] for n in snapshot["nodes"] if n["kind"] == "file"], ["visible.py"])
 
 
+    def test_resolves_self_method_calls_to_the_current_class(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "service.py").write_text(
+                "class Service:\\n"
+                "    def run(self):\\n"
+                "        return self.helper()\\n"
+                "    def helper(self):\\n"
+                "        return 1\\n",
+                encoding="utf-8",
+            )
+            snapshot, _ = build_snapshot(root)
+            nodes = {node["id"]: node for node in snapshot["nodes"]}
+            calls = [edge for edge in snapshot["edges"] if edge["type"] == "calls"]
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(nodes[calls[0]["to"]]["symbol"], "Service.helper")
+
     def test_does_not_resolve_imported_names_shadowed_by_parameters_or_locals(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
