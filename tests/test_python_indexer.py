@@ -56,6 +56,16 @@ class PythonIndexerTests(unittest.TestCase):
             self.assertTrue(graph_path.exists())
             self.assertTrue(diagnostics_path.exists())
 
+    def test_does_not_follow_symlinked_python_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            outside = Path(tmp) / "outside.py"
+            outside.write_text("secret = True\\n", encoding="utf-8")
+            (root / "linked.py").symlink_to(outside)
+            snapshot, _ = build_snapshot(root)
+            self.assertEqual(snapshot["nodes"], [])
+
     def test_ignores_virtualenv_and_hidden_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
