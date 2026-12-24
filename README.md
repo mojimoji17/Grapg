@@ -20,7 +20,7 @@ The first executable slice provides:
 - a versioned graph model and strict validation;
 - commit-bound evidence and derived verification status;
 - directed, typed dependency traversal and change-impact reports;
-- a CLI and deterministic unit tests;
+- a CLI for indexing, validation, bounded agent-context retrieval, and impact analysis;\n- deterministic unit and fixture tests;
 - CI that validates the graph and runs the tests.
 
 Language/framework extractors, database lineage, API/event contract parsers, runtime trace ingestion, and agent-facing query APIs are subsequent implementation stages. They will be added against detected real stacks, not guessed.
@@ -34,6 +34,7 @@ Python 3.11+. Runtime uses only the standard library.
 ```bash
 python -m grapg index /path/to/your/repository --output graph/graph.json --diagnostics graph/diagnostics.json
 python -m grapg validate graph/graph.json
+python -m grapg context graph/graph.json --path grapg/cli.py --hops 2
 python -m grapg impact graph/graph.json --changed py:file:YOUR_NODE_ID
 python -m unittest discover -s tests -v
 ```
