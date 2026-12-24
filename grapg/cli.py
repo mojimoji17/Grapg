@@ -6,7 +6,7 @@ import argparse
 import json
 import sys
 
-from .impact import calculate_impact
+from .impact import calculate_impact\nfrom .context import build_context
 from .indexer import build_snapshot, write_json
 from .io import load_graph
 from .model import Graph
@@ -27,6 +27,14 @@ def main(argv: list[str] | None = None) -> int:
     index_cmd.add_argument("root")
     index_cmd.add_argument("--output", default="graph/graph.json")
     index_cmd.add_argument("--diagnostics", default="graph/diagnostics.json")
+    context_cmd = sub.add_parser("context", help="build a bounded agent context packet")
+    context_cmd.add_argument("graph")
+    selector = context_cmd.add_mutually_exclusive_group(required=True)
+    selector.add_argument("--path")
+    selector.add_argument("--symbol")
+    selector.add_argument("--feature")
+    context_cmd.add_argument("--hops", type=int, default=1)
+    context_cmd.add_argument("--max-nodes", type=int, default=100)
 
     args = parser.parse_args(argv)
     try:
@@ -53,6 +61,13 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.command == "validate":
             print(json.dumps({"valid": True, "nodes": len(raw["nodes"]), "edges": len(raw["edges"])}, indent=2))
+            return 0
+        if args.command == "context":
+            packet = build_context(
+                raw, path=args.path, symbol=args.symbol, feature=args.feature,
+                hops=args.hops, max_nodes=args.max_nodes,
+            )
+            print(json.dumps(packet, indent=2))
             return 0
         graph = Graph.from_dict(raw)
         results = calculate_impact(graph, set(args.changed), args.direction, args.max_depth)
