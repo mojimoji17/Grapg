@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from grapg.indexer import build_snapshot
+from grapg.indexer import build_snapshot\nfrom grapg.cli import main
 from grapg.validation import validate
 
 
@@ -42,6 +42,18 @@ class PythonIndexerTests(unittest.TestCase):
             snapshot, diagnostics = build_snapshot(root)
             self.assertEqual(len(snapshot["nodes"]), 1)
             self.assertEqual(diagnostics["diagnostics"][0]["code"], "PYTHON_PARSE_ERROR")
+
+    def test_cli_writes_graph_and_diagnostics_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "source"
+            root.mkdir()
+            (root / "app.py").write_text("def run():\\n    return 1\\n", encoding="utf-8")
+            graph_path = Path(tmp) / "out" / "graph.json"
+            diagnostics_path = Path(tmp) / "out" / "diagnostics.json"
+            exit_code = main(["index", str(root), "--output", str(graph_path), "--diagnostics", str(diagnostics_path)])
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(graph_path.exists())
+            self.assertTrue(diagnostics_path.exists())
 
     def test_ignores_virtualenv_and_hidden_directories(self):
         with tempfile.TemporaryDirectory() as tmp:
