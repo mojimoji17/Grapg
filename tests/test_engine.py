@@ -93,6 +93,16 @@ class VerificationTests(unittest.TestCase):
         ])
         self.assertEqual(v.derive("abcdef1234567"), VerificationStatus.VERIFIED)
 
+    def test_graph_loader_preserves_source_locators(self):
+        raw = snapshot()
+        raw["nodes"][0]["locator"] = {"start_line": 4, "start_column": 2}
+        raw["edges"][0]["locator"] = {"start_line": 8, "start_column": 4}
+        raw["edges"][0]["confidence"] = 0.85
+        graph = Graph.from_dict(raw)
+        self.assertEqual(graph.nodes["a"].locator["start_line"], 4)
+        self.assertEqual(graph.edges["ab"].locator["start_line"], 8)
+        self.assertEqual(graph.edges["ab"].confidence, 0.85)
+
     def test_graph_loader_ignores_serialized_verification_metadata_on_node_constructor(self):
         graph = Graph.from_dict(snapshot())
         self.assertEqual(set(graph.nodes), {"a", "b", "c"})
