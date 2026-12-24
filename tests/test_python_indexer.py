@@ -96,17 +96,17 @@ class PythonIndexerTests(unittest.TestCase):
             (root / "pkg").mkdir()
             (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
             (root / "pkg" / "service.py").write_text(
-                "def run():\\n    return 1\\n", encoding="utf-8"
+                "def run():\n    return 1\n", encoding="utf-8"
             )
             (root / "app.py").write_text(
-                "from pkg.service import run as execute\\n"
-                "def by_parameter(execute):\\n"
-                "    execute()\\n"
-                "def by_local():\\n"
-                "    execute = lambda: None\\n"
-                "    execute()\\n"
-                "def genuinely_imported():\\n"
-                "    execute()\\n",
+                "from pkg.service import run as execute\n"
+                "def by_parameter(execute):\n"
+                "    execute()\n"
+                "def by_local():\n"
+                "    execute = lambda: None\n"
+                "    execute()\n"
+                "def genuinely_imported():\n"
+                "    execute()\n",
                 encoding="utf-8",
             )
             snapshot, diagnostics = build_snapshot(root)
