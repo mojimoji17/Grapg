@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from grapg.indexer import build_snapshot
+from grapg.validation import validate
+
+
+class PythonIndexerTests(unittest.TestCase):
+    def test_extracts_files_symbols_calls_and_imports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("from .service import run\n", encoding="utf-8")
+            (root / "pkg" / "service.py").write_text(
+                "def helper():\n    return 1\n\ndef run():\n    return helper()\n",
+                encoding="utf-8",
+            )
+            snapshot, diagnostics = build_snapshot(root)
+            kinds = {node["kind"] for node in snapshot["nodes"]}
+            edge_types = {edge["type"] for edge in snapshot["edges"]}
+            self.assertIn("file", kinds)
+            self.assertIn("function", kinds)
+            self.assertIn("calls", edge_types)
+            self.assertIn("imports", edge_types)
+            self.assertEqual(validate(snapshot), [])
+            self.assertEqual(diagnostics["summary"]["files_indexed"], 2)
+
+    def test_ids_and_output_are_deterministic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "app.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+            first, first_diag = build_snapshot(root)
+            second, second_diag = build_snapshot(root)
+            self.assertEqual(first, second)
+            self.assertEqual(first_diag, second_diag)
+
+    def test_parse_error_is_diagnostic_not_a_fabricated_node(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+            snapshot, diagnostics = build_snapshot(root)
+            self.assertEqual(len(snapshot["nodes"]), 1)
+            self.assertEqual(diagnostics["diagnostics"][0]["code"], "PYTHON_PARSE_ERROR")
+
+    def test_ignores_virtualenv_and_hidden_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".venv").mkdir()
+            (root / ".venv" / "ignored.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "visible.py").write_text("x = 2\n", encoding="utf-8")
+            snapshot, _ = build_snapshot(root)
+            self.assertEqual([n["path"] for n in snapshot["nodes"] if n["kind"] == "file"], ["visible.py"])
+
+
+if __name__ == "__main__":
+    unittest.main()
