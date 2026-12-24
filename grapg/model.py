@@ -81,6 +81,8 @@ class Node:
     symbol: str | None = None
     owner: str | None = None
     feature_id: str | None = None
+    locator: dict[str, int] | None = None
+    language: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,8 @@ class Edge:
     source: str
     target: str
     criticality: str = "unknown"
+    locator: dict[str, int] | None = None
+    confidence: float | None = None
 
 
 @dataclass
@@ -103,7 +107,7 @@ class Graph:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> "Graph":
-        node_fields = {"id", "kind", "name", "path", "symbol", "owner", "feature_id"}
+        node_fields = {"id", "kind", "name", "path", "symbol", "owner", "feature_id", "locator", "language"}
         nodes = {
             item["id"]: Node(**{key: value for key, value in item.items() if key in node_fields})
             for item in raw.get("nodes", [])
@@ -111,7 +115,7 @@ class Graph:
         edges = {
             item["id"]: Edge(
                 id=item["id"], type=item["type"], source=item["from"],
-                target=item["to"], criticality=item.get("criticality", "unknown"),
+                target=item["to"], criticality=item.get("criticality", "unknown"),\n                locator=item.get("locator"), confidence=item.get("confidence"),
             )
             for item in raw.get("edges", [])
         }
