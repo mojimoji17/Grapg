@@ -118,11 +118,13 @@ class _Definitions(ast.NodeVisitor):
 
 class _Calls(ast.NodeVisitor):
     def __init__(self, relative: str, caller_map: dict[int, str],
-                 local_functions: dict[str, str], class_methods: dict[tuple[str, str], str]):
+                 local_functions: dict[str, str], class_methods: dict[tuple[str, str], str], imported_symbols: dict[str, str] | None = None, imported_modules: dict[str, dict[str, str]] | None = None):
         self.relative = relative
         self.caller_map = caller_map
         self.local_functions = local_functions
         self.class_methods = class_methods
+        self.imported_symbols = imported_symbols or {}
+        self.imported_modules = imported_modules or {}
         self.scope: list[str] = []
         self.edges: list[dict[str, Any]] = []
         self.diagnostics: list[dict[str, Any]] = []
@@ -147,11 +149,15 @@ class _Calls(ast.NodeVisitor):
         target: str | None = None
         if isinstance(node.func, ast.Name):
             target_name = node.func.id
-            target = self.local_functions.get(target_name)
+            target = self.local_functions.get(target_name) or self.imported_symbols.get(target_name)
         elif isinstance(node.func, ast.Attribute):
             target_name = node.func.attr
-            if isinstance(node.func.value, ast.Name) and node.func.value.id == "self" and self.scope:
-                target = self.class_methods.get((self.scope[-1], target_name))
+            if isinstance(node.func.value, ast.Name):
+                receiver = node.func.value.id
+                if receiver == "self" and self.scope:
+                    target = self.class_methods.get((self.scope[-1], target_name))
+                elif receiver in self.imported_modules:
+                    target = self.imported_modules[receiver].get(target_name)
         if caller and target and caller != target:
             edge_seed = f"{caller}->{target}:{getattr(node, 'lineno', 0)}"
             self.edges.append({
@@ -200,11 +206,18 @@ def index_python(root: str | Path) -> IndexResult:
             module_to_file[module] = file_id
         parsed.append((file_path, relative, tree, file_id))
 
-    for file_path, relative, tree, file_id in parsed:
+    definitions_by_path = {}
+    module_symbols = {}
+    for _file_path, relative, tree, file_id in parsed:
         definitions = _Definitions(relative, file_id)
         definitions.visit(tree)
+        definitions_by_path[relative] = definitions
+        module_symbols[_module_name(Path(relative))] = definitions.functions
         result.nodes.extend(definitions.nodes)
         result.edges.extend(definitions.edges)
+
+    for file_path, relative, tree, file_id in parsed:
+        definitions = definitions_by_path[relative]
 
         # Associate calls with the exact enclosing symbol. Nested functions are
         # functions, not methods merely because they are declared inside a method.
@@ -244,7 +257,30 @@ def index_python(root: str | Path) -> IndexResult:
                 self.generic_visit(node)
 
         CallerMap().visit(tree)
-        calls = _Calls(relative, caller_map, definitions.functions, definitions.class_methods)
+        imported_symbols = {}
+        imported_modules = {}
+        for import_node in ast.walk(tree):
+            if isinstance(import_node, ast.Import):
+                for alias in import_node.names:
+                    module_name = alias.name
+                    if module_name in module_symbols:
+                        imported_modules[alias.asname or module_name.split('.')[0]] = module_symbols[module_name]
+            elif isinstance(import_node, ast.ImportFrom):
+                base = import_node.module or ''
+                if import_node.level:
+                    current = _module_name(Path(relative))
+                    package = current if Path(relative).name == '__init__.py' else current.rpartition('.')[0]
+                    parts = package.split('.') if package else []
+                    keep = max(0, len(parts) - import_node.level + 1)
+                    base = '.'.join([*parts[:keep], base] if base else parts[:keep])
+                for alias in import_node.names:
+                    target = module_symbols.get(base, {}).get(alias.name)
+                    if target:
+                        imported_symbols[alias.asname or alias.name] = target
+                    submodule = '.'.join(part for part in (base, alias.name) if part)
+                    if submodule in module_symbols:
+                        imported_modules[alias.asname or alias.name] = module_symbols[submodule]
+        calls = _Calls(relative, caller_map, definitions.functions, definitions.class_methods, imported_symbols, imported_modules)
         calls.visit(tree)
         result.edges.extend(calls.edges)
         result.diagnostics.extend(calls.diagnostics)
