@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from grapg.indexer import build_snapshot\nfrom grapg.cli import main
+from grapg.indexer import build_snapshot
+from grapg.cli import main
 from grapg.validation import validate
 
 
