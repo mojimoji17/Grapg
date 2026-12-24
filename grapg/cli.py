@@ -6,7 +6,8 @@ import argparse
 import json
 import sys
 
-from .impact import calculate_impact\nfrom .context import build_context
+from .impact import calculate_impact
+from .context import build_context
 from .indexer import build_snapshot, write_json
 from .io import load_graph
 from .model import Graph
