@@ -17,7 +17,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Compile package
+        run: python -m compileall -q grapg tests
       - name: Validate graph
         run: python -m grapg validate graph/graph.json
+      - name: Index Grapg itself
+        run: |
+          python -m grapg index . --output "$RUNNER_TEMP/grapg-graph.json" --diagnostics "$RUNNER_TEMP/grapg-diagnostics.json"
+          python -m grapg validate "$RUNNER_TEMP/grapg-graph.json"
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
