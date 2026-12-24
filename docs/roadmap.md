@@ -11,11 +11,14 @@ Each phase must ship code, tests, reproducible commands, and an acceptance repor
 - [ ] Execute CI on GitHub and record the run URL/result
 
 ## 1 — Repository discovery and source indexing
-- [ ] Detect languages, frameworks, package managers, build/test commands
-- [ ] Extract files, modules, symbols, imports, calls, routes and dependency injection
-- [ ] Stable symbol IDs and exact source locators
-- [ ] Dynamic/unresolved edges represented as unknown with confidence, not guessed
-- Acceptance: fixture repositories for every supported language; deterministic graph snapshots; incremental indexing tests.
+- [x] Initial Python file/class/function/method extraction using the standard-library AST
+- [x] Stable content-derived symbol IDs and line/column locators
+- [x] File ownership, same-file statically resolved calls, and indexed-file import edges
+- [x] Explicit diagnostics for parse errors and unresolved imports/calls
+- [ ] Detect all supported languages, frameworks, package managers, build/test commands
+- [ ] Resolve cross-module symbol references, aliases, inheritance, decorators, and dependency injection
+- [ ] Model dynamic/unresolved edges with confidence and resolution strategies, without guessing
+- Acceptance: fixture repositories for every supported language; deterministic graph snapshots; incremental indexing tests. Current Python adapter has focused fixture tests; it is an initial parser, not yet a complete Python call graph.
 
 ## 2 — Data and contract lineage
 - [ ] OpenAPI and AsyncAPI ingestion
