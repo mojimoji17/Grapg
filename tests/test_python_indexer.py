@@ -90,6 +90,39 @@ class PythonIndexerTests(unittest.TestCase):
             self.assertEqual([n["path"] for n in snapshot["nodes"] if n["kind"] == "file"], ["visible.py"])
 
 
+    def test_does_not_resolve_imported_names_shadowed_by_parameters_or_locals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pkg").mkdir()
+            (root / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "pkg" / "service.py").write_text(
+                "def run():\\n    return 1\\n", encoding="utf-8"
+            )
+            (root / "app.py").write_text(
+                "from pkg.service import run as execute\\n"
+                "def by_parameter(execute):\\n"
+                "    execute()\\n"
+                "def by_local():\\n"
+                "    execute = lambda: None\\n"
+                "    execute()\\n"
+                "def genuinely_imported():\\n"
+                "    execute()\\n",
+                encoding="utf-8",
+            )
+            snapshot, diagnostics = build_snapshot(root)
+            nodes = {node["id"]: node for node in snapshot["nodes"]}
+            calls = [edge for edge in snapshot["edges"] if edge["type"] == "calls"]
+            imported_targets = [
+                edge for edge in calls
+                if nodes[edge["to"]]["path"] == "pkg/service.py"
+            ]
+            self.assertEqual(len(imported_targets), 1)
+            unresolved = [
+                item for item in diagnostics["diagnostics"]
+                if item["code"] == "CALL_NOT_RESOLVED"
+            ]
+            self.assertEqual(len(unresolved), 2)
+
     def test_resolves_imported_function_aliases_and_module_alias_calls(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
