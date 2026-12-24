@@ -32,12 +32,13 @@ Python 3.11+. Runtime uses only the standard library.
 ## Quick start
 
 ```bash
+python -m grapg index /path/to/your/repository --output graph/graph.json --diagnostics graph/diagnostics.json
 python -m grapg validate graph/graph.json
-python -m grapg impact graph/graph.json --changed module.checkout
+python -m grapg impact graph/graph.json --changed py:file:YOUR_NODE_ID
 python -m unittest discover -s tests -v
 ```
 
-The bootstrap graph intentionally contains zero nodes and zero edges. That is a valid empty baseline, not a claim that a software system has been indexed.
+The bootstrap graph intentionally contains zero nodes and zero edges. To index a Python repository, run the `index` command. The first adapter extracts file nodes, class/function/method symbols, file ownership edges, statically resolvable same-file calls, and imports resolvable to indexed Python files. Unresolved calls/imports are written to a separate diagnostics artifact rather than fabricated as edges. The adapter is intentionally conservative and does not yet claim full Python semantic resolution.
 
 ## Verification semantics
 
