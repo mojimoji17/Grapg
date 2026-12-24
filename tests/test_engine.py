@@ -86,6 +86,18 @@ class VerificationTests(unittest.TestCase):
         v = Verification(["unit"], [Evidence("unit", "test_a", "1111111111111", "passed")])
         self.assertEqual(v.derive("abcdef1234567"), VerificationStatus.STALE)
 
+    def test_current_pass_supersedes_older_evidence_for_same_gate(self):
+        v = Verification(["unit"], [
+            Evidence("unit", "old_run", "1111111111111", "passed"),
+            Evidence("unit", "current_run", "abcdef1234567", "passed"),
+        ])
+        self.assertEqual(v.derive("abcdef1234567"), VerificationStatus.VERIFIED)
+
+    def test_graph_loader_ignores_serialized_verification_metadata_on_node_constructor(self):
+        graph = Graph.from_dict(snapshot())
+        self.assertEqual(set(graph.nodes), {"a", "b", "c"})
+        self.assertIn("a", graph.node_verification)
+
 
 if __name__ == "__main__":
     unittest.main()
